@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}No access | Starter{% endblock %}
+{% block heading %}You don't have access to this page{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow-sm max-w-xl">
+  <div class="card-body">
+    <p>Ask your team admin if you need it.</p>
+    <div class="card-actions"><a href="{% url 'home' %}" class="btn btn-primary">Go to home</a></div>
+  </div>
+</div>
+{% endblock %}

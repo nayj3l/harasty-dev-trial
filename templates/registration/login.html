@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign in | Starter{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow-sm max-w-md">
+  <form method="post" class="card-body">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div role="alert" class="alert alert-error"><span>{{ form.non_field_errors.0 }}</span></div>
+    {% endif %}
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Email</legend>
+      <input type="text" name="username" value="{{ form.username.value|default:'' }}" autofocus autocomplete="username" required class="input w-full">
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Password</legend>
+      <input type="password" name="password" autocomplete="current-password" required class="input w-full">
+    </fieldset>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-primary mt-2">Sign in</button>
+    <a href="{% url 'password_reset' %}" class="link text-sm">Forgot your password?</a>
+  </form>
+</div>
+{% endblock %}

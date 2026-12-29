@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Suppliers | Starter{% endblock %}
+{% block heading %}Suppliers{% endblock %}
+{% block actions %}
+  {% if can_edit %}
+    <a href="{% url 'suppliers:add' %}" class="btn btn-primary btn-sm">Add supplier</a>
+    <a href="{% url 'suppliers:export_xlsx' %}" class="btn btn-outline btn-sm">Export Excel</a>
+    <a href="{% url 'suppliers:export_csv' %}" class="btn btn-outline btn-sm">Export CSV</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  {% include "tables/data_table.html" with table=table row_url_name="suppliers:detail" %}
+{% endblock %}

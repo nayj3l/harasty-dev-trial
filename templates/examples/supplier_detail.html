@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ supplier.name }} | Starter{% endblock %}
+{% block heading %}{{ supplier.name }}{% endblock %}
+{% block actions %}
+  <a href="{% url 'suppliers:list' %}" class="btn btn-ghost btn-sm">Back to list</a>
+  {% if can_edit %}<a href="{% url 'suppliers:edit' supplier.pk %}" class="btn btn-primary btn-sm">Edit</a>{% endif %}
+  {% if is_admin %}<a href="{% url 'suppliers:delete' supplier.pk %}" class="btn btn-error btn-sm">Delete</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow-sm mb-6">
+  <div class="card-body">
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
+      <dt class="font-semibold">Email</dt><dd>{{ supplier.contact_email|default:"—" }}</dd>
+      <dt class="font-semibold">Phone</dt><dd>{{ supplier.phone|default:"—" }}</dd>
+      <dt class="font-semibold">Payment terms</dt><dd>{{ supplier.payment_terms_days }} days</dd>
+      <dt class="font-semibold">Status</dt><dd>{% if supplier.active %}Active{% else %}Inactive{% endif %}</dd>
+    </dl>
+  </div>
+</div>
+<h2 class="text-lg font-semibold mb-2">History</h2>
+{% include "audit/history.html" with obj=supplier %}
+{% endblock %}

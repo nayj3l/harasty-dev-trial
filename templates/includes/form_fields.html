@@ -1,0 +1,12 @@
+{# Renders every field of `form` as a DaisyUI 5 fieldset, with errors. Use inside a <form>. #}
+{% if form.non_field_errors %}
+  <div role="alert" class="alert alert-error mb-4">{{ form.non_field_errors|join:" " }}</div>
+{% endif %}
+{% for field in form %}
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">{{ field.label }}</legend>
+    {{ field }}
+    {% if field.help_text %}<p class="label">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="text-error text-sm">{{ error }}</p>{% endfor %}
+  </fieldset>
+{% endfor %}

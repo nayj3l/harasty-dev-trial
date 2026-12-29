@@ -1,0 +1,25 @@
+{% load audit %}
+{% history_for obj as entries %}
+<div class="overflow-x-auto">
+  <table class="table table-zebra">
+    <thead>
+      <tr><th>When</th><th>Who</th><th>Action</th><th>Changes</th></tr>
+    </thead>
+    <tbody>
+      {% for entry in entries %}
+        <tr>
+          <td class="whitespace-nowrap">{{ entry.created_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ entry.user.email|default:"—" }}</td>
+          <td><span class="badge badge-outline">{{ entry.action }}</span></td>
+          <td>
+            {% for field, values in entry.changes.items %}
+              <div>{% change_line field values %}</div>
+            {% endfor %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-base-content/60">No history yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

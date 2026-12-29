@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Home | Starter{% endblock %}
+{% block heading %}Welcome{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow-sm">
+  <div class="card-body">
+    <h2 class="card-title">What is in the starter</h2>
+    <p>Signed in as {{ user.email|default:user.username }}. The starter gives you:</p>
+    <ul class="list-disc pl-6">
+      <li>Email and password sign-in, with password reset</li>
+      <li>Teams with admin, member and viewer roles</li>
+      <li>Reusable tables, money, numbering, file and import helpers</li>
+    </ul>
+    <p>See how a module looks: <a href="{% url 'suppliers:list' %}" class="link link-primary">Suppliers</a>.</p>
+  </div>
+</div>
+{% endblock %}

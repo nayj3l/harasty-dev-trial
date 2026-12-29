@@ -1,0 +1,56 @@
+{# Expects `table` (a TableResult) and optionally `row_url_name` (a URL name taking the row pk). #}
+<form method="get" class="flex flex-wrap items-end gap-2 mb-4">
+  {% if table.params.sort %}<input type="hidden" name="sort" value="{{ table.params.sort }}">{% endif %}
+  <input type="search" name="q" value="{{ table.q }}" placeholder="Search" aria-label="Search" class="input">
+  {% for f in table.filters %}
+    <select name="{{ f.field }}" aria-label="{{ f.label }}" class="select">
+      <option value="">All {{ f.label|lower }}</option>
+      {% for key, label in f.choices %}
+        <option value="{{ key }}"{% if key == f.value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+<div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+  <table class="table table-zebra">
+    <thead>
+      <tr>
+        {% for h in table.headers %}
+          <th>
+            {% if h.sortable %}<a href="{{ h.url }}" class="link link-hover">{{ h.label }}{% if h.arrow %} {{ h.arrow }}{% endif %}</a>{% else %}{{ h.label }}{% endif %}
+          </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for obj, cells in table.rows %}
+        <tr>
+          {% for cell in cells %}
+            <td>{% if cell.link and row_url_name %}<a href="{% url row_url_name obj.pk %}" class="link link-primary">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ table.headers|length }}" class="text-center opacity-70 py-8">No results</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if table.page.paginator.count %}
+<div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+  <p class="text-sm opacity-70">Showing {{ table.page.start_index }}–{{ table.page.end_index }} of {{ table.page.paginator.count }}</p>
+  {% if table.page.paginator.num_pages > 1 %}
+    <div class="join">
+      {% if table.page.has_previous %}
+        <a href="{{ table.querystring_prev }}" class="join-item btn">«</a>
+      {% endif %}
+      <span class="join-item btn btn-active">Page {{ table.page.number }} of {{ table.page.paginator.num_pages }}</span>
+      {% if table.page.has_next %}
+        <a href="{{ table.querystring_next }}" class="join-item btn">»</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endif %}
