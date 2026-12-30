@@ -2,8 +2,11 @@
 {% block title %}Equipment | Starter{% endblock %}
 {% block heading %}Equipment{% endblock %}
 {% block actions %}
+  <a href="{% url 'equipment:pdf' %}" class="btn btn-outline btn-sm">PDF report</a>
   {% if can_edit %}
     <a href="{% url 'equipment:add' %}" class="btn btn-primary btn-sm">Add equipment</a>
+    <a href="{% url 'equipment:export_xlsx' %}" class="btn btn-outline btn-sm">Export Excel</a>
+    <a href="{% url 'equipment:export_csv' %}" class="btn btn-outline btn-sm">Export CSV</a>
   {% endif %}
 {% endblock %}
 {% block content %}

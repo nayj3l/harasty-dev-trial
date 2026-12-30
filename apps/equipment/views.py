@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.db import transaction
 from django.forms.models import model_to_dict
@@ -5,6 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.audit.log import diff, record
+from apps.files.exporting import export_csv, export_xlsx
+from apps.files.pdf import Section, render_pdf
+from apps.money import format_aud
 from apps.numbering import next_number
 from apps.teams.decorators import role_required, team_required
 from apps.teams.roles import Role
@@ -14,6 +19,15 @@ from .models import Equipment
 from .tables import EQUIPMENT_TABLE
 
 FORM_FIELDS = ["name", "category", "location", "purchase_date", "purchase_price", "status"]
+EXPORT_COLUMNS = [
+    ("asset_number", "Asset no."),
+    ("name", "Name"),
+    ("category", "Category"),
+    ("location", "Location"),
+    ("purchase_date", "Purchased"),
+    ("purchase_price", "Price (inc GST)"),
+    ("status", "Status"),
+]
 
 
 def _item(request, pk):
@@ -88,3 +102,52 @@ def equipment_delete(request, pk):
         messages.success(request, "Equipment deleted.")
         return redirect("equipment:list")
     return render(request, "equipment/confirm_delete.html", {"item": item})
+
+
+@role_required(Role.MEMBER)
+def equipment_export_xlsx(request):
+    items = Equipment.objects.for_team(request.team)
+    record(request, "exported", Equipment, {"format": "xlsx", "rows": items.count()})
+    return export_xlsx(items, EXPORT_COLUMNS, "equipment")
+
+
+@role_required(Role.MEMBER)
+def equipment_export_csv(request):
+    items = Equipment.objects.for_team(request.team)
+    record(request, "exported", Equipment, {"format": "csv", "rows": items.count()})
+    return export_csv(items, EXPORT_COLUMNS, "equipment")
+
+
+@team_required
+def equipment_pdf(request):
+    items = list(Equipment.objects.for_team(request.team).order_by("category", "asset_number"))
+    sections = []
+    grand = Decimal("0.00")
+    for category, _label in Equipment.CATEGORY_CHOICES:
+        group = [item for item in items if item.category == category]
+        if not group:
+            continue
+        subtotal = sum((item.purchase_price for item in group), Decimal("0.00"))
+        grand += subtotal
+        rows = [
+            [
+                item.asset_number,
+                item.name,
+                item.location or "-",
+                item.purchase_date.strftime("%d/%m/%Y"),
+                format_aud(item.purchase_price),
+                item.status,
+            ]
+            for item in group
+        ]
+        sections.append(
+            Section(
+                category,
+                ["Asset no.", "Name", "Location", "Purchased", "Price", "Status"],
+                rows,
+                f"{category} subtotal",
+                format_aud(subtotal),
+            )
+        )
+    sections.append(Section("", [], [], "Total purchase value", format_aud(grand)))
+    return render_pdf("Equipment register", sections, "equipment-report")

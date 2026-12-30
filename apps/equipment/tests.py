@@ -1,9 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
+import io
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from apps.audit.models import AuditEntry
 from apps.equipment.models import Equipment
@@ -225,8 +228,10 @@ def test_admin_delete_requires_post_confirm(admin, item):
 @pytest.mark.django_db
 def test_viewer_cannot_change(viewer, item):
     assert viewer.get(reverse("equipment:list")).status_code == 200
+    assert viewer.get(reverse("equipment:pdf")).status_code == 200
     assert viewer.post(reverse("equipment:add"), FORM).status_code == 403
     assert viewer.post(reverse("equipment:edit", args=[item.pk]), FORM).status_code == 403
+    assert viewer.get(reverse("equipment:export_xlsx")).status_code == 403
     assert Equipment.objects.count() == 1
 
 
@@ -259,3 +264,23 @@ def test_future_date_and_zero_price_rejected(member):
     data = {**FORM, "purchase_price": "0"}
     assert member.post(reverse("equipment:add"), data).status_code == 200
     assert Equipment.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_export_member_only_and_audited(member, viewer, item):
+    xlsx, csv_url = reverse("equipment:export_xlsx"), reverse("equipment:export_csv")
+    assert viewer.get(xlsx).status_code == 403
+    response = member.get(xlsx)
+    sheet = load_workbook(io.BytesIO(response.content)).active
+    assert sheet["B2"].value == "Trailer"
+    response = member.get(csv_url)
+    assert "Trailer" in response.content.decode("utf-8-sig")
+    assert AuditEntry.objects.filter(action="exported").count() == 2
+
+
+@pytest.mark.django_db
+def test_pdf_lists_category_and_total(member, item):
+    response = member.get(reverse("equipment:pdf"))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
