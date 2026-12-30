@@ -12,7 +12,7 @@ Add an equipment register to the starter. A team keeps its own items. The starte
 - `TableSpec` / `data_table.html` for search, sort, category and status filters, paging
 - `DaisyFormMixin`, `form_fields.html`, `base.html`, `403.html`
 - `next_number(team, prefix="EQ", width=4)` inside the same `transaction.atomic()` as the save
-- `parse_money` / `Decimal` / `format_aud` — never float
+- `parse_money` / `Decimal` / `format_aud`. Never use float.
 - Import: `ImportSpec`, `preview`, `load_preview`, `confirm`, `undo`; parsers `parse_au_date`, files `parse_money`, `parse_choice`, `parse_text`
 - Export: `export_xlsx`, `export_csv`
 - PDF: `render_pdf` + `Section`

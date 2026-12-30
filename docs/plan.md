@@ -17,7 +17,7 @@ Lean task list. Estimates assume the remaining trial window. If a task hits twic
 | 11 | Review: pytest, ruff, browser check | 0.2 | yes |
 | 12 | Time log, AI note, harvest, handover, SUBMISSION.md | 0.3 | |
 | 13 | Private repo, collaborator, walkthrough, final email | 0.4 | |
-| 14 | Stretch invoice draft — only if 5–11 are done and tested | 0.4 | cut unless time remains |
+| 14 | Stretch invoice draft, only if 5-11 are done and tested | 0.4 | cut unless time remains |
 
 Cut order if short: 14, then 9, then 8.
 
