@@ -10,7 +10,7 @@ Up to 3 extra paid hours, separate from the 16. Log time spent learning the lang
 
 | What you learned | Actual (h) | Note |
 |---|---|---|
-| Django and starter refresh | 1 | Refreshed Django on this starter: request flow, models, forms, templates, and the reusable helpers, before building. |
+| Django and starter refresh | 1 | I already work with Python. Django on this starter was new, so I used the starter tour and catalogue to refresh the request flow, models, forms, templates, and reusable helpers before building. |
 | **Total learning** | 1 | |
 
 ## Tasks (the 16 hours)
