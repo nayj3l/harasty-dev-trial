@@ -5,6 +5,7 @@
   <a href="{% url 'equipment:pdf' %}" class="btn btn-outline btn-sm">PDF report</a>
   {% if can_edit %}
     <a href="{% url 'equipment:add' %}" class="btn btn-primary btn-sm">Add equipment</a>
+    <a href="{% url 'equipment:import' %}" class="btn btn-outline btn-sm">Import Excel</a>
     <a href="{% url 'equipment:export_xlsx' %}" class="btn btn-outline btn-sm">Export Excel</a>
     <a href="{% url 'equipment:export_csv' %}" class="btn btn-outline btn-sm">Export CSV</a>
   {% endif %}
@@ -15,7 +16,9 @@
       <span>
         No equipment yet.
         {% if can_edit %}
-          <a href="{% url 'equipment:add' %}" class="link">Add an item</a>.
+          <a href="{% url 'equipment:add' %}" class="link">Add an item</a>
+          or
+          <a href="{% url 'equipment:import' %}" class="link">import an Excel file</a>.
         {% else %}
           Ask a member or admin to add items.
         {% endif %}

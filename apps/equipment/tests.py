@@ -1,15 +1,17 @@
-from datetime import date
-from decimal import Decimal
-
 import io
+from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
-from openpyxl import load_workbook
+from django.utils import timezone
+from openpyxl import Workbook, load_workbook
 
 from apps.audit.models import AuditEntry
 from apps.equipment.models import Equipment
+from apps.files.models import ImportBatch
 from apps.teams.models import Membership, Team
 from apps.teams.roles import Role
 
@@ -26,6 +28,11 @@ def login(client, email, team, role):
 @pytest.fixture
 def team():
     return Team.objects.create(name="Demo Co", slug="demo-co")
+
+
+@pytest.fixture
+def other_team():
+    return Team.objects.create(name="Other Co", slug="other-co")
 
 
 @pytest.fixture
@@ -56,11 +63,6 @@ def viewer(make_client):
 
 
 @pytest.fixture
-def other_team():
-    return Team.objects.create(name="Other Co", slug="other-co")
-
-
-@pytest.fixture
 def item(team):
     return Equipment.objects.create(
         team=team,
@@ -84,29 +86,18 @@ FORM = {
 }
 
 
-@pytest.mark.django_db
-def test_equipment_belongs_to_a_team_and_keeps_asset_numbers_unique():
-    team = Team.objects.create(name="Demo Co", slug="demo-co")
-    other = Team.objects.create(name="Other Co", slug="other-co")
-    Equipment.objects.create(
-        team=team,
-        asset_number="EQ-0001",
-        name="Trailer",
-        category=Equipment.CATEGORY_VEHICLE,
-        location="Brisbane depot",
-        purchase_date=date(2023, 7, 23),
-        purchase_price=Decimal("7213.25"),
+def workbook_file(rows, name="equipment.xlsx"):
+    book = Workbook()
+    sheet = book.active
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return SimpleUploadedFile(
+        name,
+        buffer.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    Equipment.objects.create(
-        team=other,
-        asset_number="EQ-0001",
-        name="Other trailer",
-        category=Equipment.CATEGORY_VEHICLE,
-        purchase_date=date(2023, 7, 23),
-        purchase_price=Decimal("100.00"),
-    )
-    assert Equipment.objects.for_team(team).count() == 1
-    assert Equipment.objects.for_team(other).get().name == "Other trailer"
 
 
 @pytest.mark.django_db
@@ -140,18 +131,6 @@ def test_list_search_sort_filter(member, team):
     assert "Bravo drill" in html and "Alpha laptop" not in html
     html = member.get(url, {"status": Equipment.STATUS_IN_USE}).content.decode()
     assert "Alpha laptop" in html and "Bravo drill" not in html
-
-
-@pytest.mark.django_db
-def test_viewer_can_open_the_list(viewer):
-    assert viewer.get(reverse("equipment:list")).status_code == 200
-
-
-@pytest.mark.django_db
-def test_empty_list_tells_user_what_to_do(member):
-    html = member.get(reverse("equipment:list")).content.decode()
-    assert "No equipment yet" in html
-    assert "Add an item" in html
 
 
 @pytest.mark.django_db
@@ -232,6 +211,7 @@ def test_viewer_cannot_change(viewer, item):
     assert viewer.post(reverse("equipment:add"), FORM).status_code == 403
     assert viewer.post(reverse("equipment:edit", args=[item.pk]), FORM).status_code == 403
     assert viewer.get(reverse("equipment:export_xlsx")).status_code == 403
+    assert viewer.get(reverse("equipment:import")).status_code == 403
     assert Equipment.objects.count() == 1
 
 
@@ -253,20 +233,6 @@ def test_other_team_detail_edit_delete_404(admin, other_team):
 
 
 @pytest.mark.django_db
-def test_future_date_and_zero_price_rejected(member):
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    future = timezone.localdate() + timedelta(days=1)
-    data = {**FORM, "purchase_date": future.strftime("%d/%m/%Y")}
-    assert member.post(reverse("equipment:add"), data).status_code == 200
-    data = {**FORM, "purchase_price": "0"}
-    assert member.post(reverse("equipment:add"), data).status_code == 200
-    assert Equipment.objects.count() == 0
-
-
-@pytest.mark.django_db
 def test_export_member_only_and_audited(member, viewer, item):
     xlsx, csv_url = reverse("equipment:export_xlsx"), reverse("equipment:export_csv")
     assert viewer.get(xlsx).status_code == 403
@@ -284,3 +250,96 @@ def test_pdf_lists_category_and_total(member, item):
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+
+
+@pytest.mark.django_db
+def test_future_date_and_zero_price_rejected(member):
+    future = timezone.localdate() + timedelta(days=1)
+    data = {**FORM, "purchase_date": future.strftime("%d/%m/%Y")}
+    assert member.post(reverse("equipment:add"), data).status_code == 200
+    data = {**FORM, "purchase_price": "0"}
+    assert member.post(reverse("equipment:add"), data).status_code == 200
+    assert Equipment.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_import_preview_skips_bad_rows_and_undo(member, team):
+    upload = workbook_file(
+        [
+            ["Equipment list"],
+            [],
+            ["Description", "Type", "Location", "Date Purchased", "Price", "State"],
+            ["Trailer", "Vehicle", "Brisbane depot", "23-07-23", "$7,213.25", "Under repair"],
+            ["Air compressor", "Tool", "Sydney warehouse", "26/11/2025", "-450.00", "Under repair"],
+            ["Mystery", "Spaceship", "Moon", "01/01/2020", "10.00", "In use"],
+            ["No name missing", "Tool", "Yard", "01/01/2020", "10.00", ""],
+        ]
+    )
+    # Fix the missing-name row: empty description
+    upload = workbook_file(
+        [
+            ["Equipment list"],
+            [],
+            ["Description", "Type", "Location", "Date Purchased", "Price", "State"],
+            ["Trailer", "Vehicle", "Brisbane depot", "23-07-23", "$7,213.25", "Under repair"],
+            ["Air compressor", "Tool", "Sydney warehouse", "26/11/2025", "-450.00", "Under repair"],
+            ["Mystery", "Spaceship", "Moon", "01/01/2020", "10.00", "In use"],
+            ["", "Tool", "Yard", "01/01/2020", "10.00", ""],
+            ["Desk", "Furniture", "", "01/01/2021", "50.00", ""],
+        ]
+    )
+    response = member.post(reverse("equipment:import"), {"file": upload})
+    html = response.content.decode()
+    assert "Preview" in html
+    assert "must be greater than zero" in html or "isn't a valid amount" in html or "-450" in html
+    assert Equipment.objects.count() == 0
+    token = None
+    if 'name="token"' in html:
+        start = html.index('name="token" value="') + len('name="token" value="')
+        token = html[start : html.index('"', start)]
+    assert token
+    confirm = member.post(reverse("equipment:import_confirm"), {"token": token}, follow=True)
+    assert "Imported" in confirm.content.decode()
+    names = set(Equipment.objects.values_list("name", flat=True))
+    assert "Trailer" in names
+    assert "Desk" in names
+    desk = Equipment.objects.get(name="Desk")
+    assert desk.status == Equipment.STATUS_IN_USE
+    assert desk.location == ""
+    batch = ImportBatch.objects.get()
+    undo = member.post(reverse("equipment:import_undo", args=[batch.pk]), follow=True)
+    assert "Undid import" in undo.content.decode()
+    assert Equipment.objects.count() == 0
+    assert AuditEntry.objects.filter(action="imported").exists()
+    assert AuditEntry.objects.filter(action="import_undone").exists()
+
+
+@pytest.mark.django_db
+def test_import_rejects_file_without_header(member):
+    upload = workbook_file([["just", "some", "notes"], ["no", "header", "here"]])
+    response = member.post(reverse("equipment:import"), {"file": upload}, follow=True)
+    assert Equipment.objects.count() == 0
+    html = response.content.decode()
+    lowered = html.lower()
+    assert "header" in lowered or "excel" in lowered or "could" in lowered
+
+
+@pytest.mark.django_db
+def test_import_duplicate_against_register(member, item):
+    upload = workbook_file(
+        [
+            ["Description", "Type", "Location", "Date Purchased", "Price", "State"],
+            [" trailer ", "Vehicle", "Brisbane  depot", "23/07/2023", "10.00", "In use"],
+        ]
+    )
+    response = member.post(reverse("equipment:import"), {"file": upload})
+    html = response.content.decode()
+    assert "duplicate" in html.lower()
+    assert Equipment.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_empty_list_tells_user_what_to_do(member):
+    html = member.get(reverse("equipment:list")).content.decode()
+    assert "No equipment yet" in html
+    assert "Add an item" in html

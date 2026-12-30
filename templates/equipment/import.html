@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Import equipment | Starter{% endblock %}
+{% block heading %}Import equipment{% endblock %}
+{% block actions %}
+  <a href="{% url 'equipment:list' %}" class="btn btn-ghost btn-sm">Back to list</a>
+{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="card bg-base-100 shadow-sm max-w-xl mb-6">
+  <div class="card-body">
+    {% csrf_token %}
+    <p>Upload an Excel .xlsx file. Column names can vary. You will see a preview before anything is saved.</p>
+    <input type="file" name="file" accept=".xlsx" class="file-input w-full" required>
+    <div class="card-actions justify-end mt-4">
+      <button type="submit" class="btn btn-primary">Preview</button>
+    </div>
+  </div>
+</form>
+
+{% if preview %}
+  <div class="card bg-base-100 shadow-sm mb-6">
+    <div class="card-body">
+      <h2 class="card-title">Preview</h2>
+      <p>{{ preview.good_rows|length }} row(s) ready to import. {{ preview.error_rows|length }} problem row(s) will be skipped.</p>
+      {% if preview.unmatched_headers %}
+        <p class="text-sm opacity-70">Ignored columns: {{ preview.unmatched_headers|join:", " }}</p>
+      {% endif %}
+      {% if preview.error_rows %}
+        <div class="overflow-x-auto">
+          <table class="table table-zebra">
+            <thead><tr><th>Row</th><th>Name</th><th>Reason</th></tr></thead>
+            <tbody>
+              {% for row in preview.error_rows %}
+                <tr>
+                  <td>{{ row.row_number }}</td>
+                  <td>{{ row.values.name|default:"-" }}</td>
+                  <td>{{ row.errors|join:"; " }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if preview.good_rows %}
+        <form method="post" action="{% url 'equipment:import_confirm' %}">
+          {% csrf_token %}
+          <input type="hidden" name="token" value="{{ preview.token }}">
+          <button type="submit" class="btn btn-primary">Confirm import</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<h2 class="text-lg font-semibold mb-2">Recent imports</h2>
+{% if batches %}
+  <div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+    <table class="table table-zebra">
+      <thead><tr><th>When</th><th>Rows</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for batch in batches %}
+          <tr>
+            <td>{{ batch.created_at|date:"d/m/Y H:i" }}</td>
+            <td>{{ batch.row_count }}</td>
+            <td>{% if batch.undone_at %}Undone{% else %}Imported{% endif %}</td>
+            <td>
+              {% if not batch.undone_at %}
+                <form method="post" action="{% url 'equipment:import_undo' batch.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline btn-sm">Undo</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="opacity-70">No imports yet. Upload a file above to start.</p>
+{% endif %}
+{% endblock %}

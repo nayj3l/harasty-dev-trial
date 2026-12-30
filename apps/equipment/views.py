@@ -3,11 +3,21 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.forms.models import model_to_dict
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.audit.log import diff, record
 from apps.files.exporting import export_csv, export_xlsx
+from apps.files.importing import (
+    ImportAlreadyUndone,
+    ImportFileError,
+    confirm,
+    load_preview,
+    preview,
+)
+from apps.files.importing import undo as undo_import
+from apps.files.models import ImportBatch
 from apps.files.pdf import Section, render_pdf
 from apps.money import format_aud
 from apps.numbering import next_number
@@ -15,6 +25,7 @@ from apps.teams.decorators import role_required, team_required
 from apps.teams.roles import Role
 
 from .forms import EquipmentForm
+from .importing import equipment_import_spec
 from .models import Equipment
 from .tables import EQUIPMENT_TABLE
 
@@ -151,3 +162,69 @@ def equipment_pdf(request):
         )
     sections.append(Section("", [], [], "Total purchase value", format_aud(grand)))
     return render_pdf("Equipment register", sections, "equipment-report")
+
+
+@role_required(Role.MEMBER)
+@require_http_methods(["GET", "POST"])
+def equipment_import(request):
+    preview_data = None
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        if not upload:
+            messages.error(request, "Choose an Excel .xlsx file to import.")
+        else:
+            try:
+                preview_data = preview(upload, equipment_import_spec(), request)
+            except ImportFileError as exc:
+                messages.error(request, str(exc))
+    batches = ImportBatch.objects.for_team(request.team).order_by("-created_at")[:10]
+    return render(
+        request,
+        "equipment/import.html",
+        {"preview": preview_data, "batches": batches},
+    )
+
+
+@role_required(Role.MEMBER)
+@require_http_methods(["POST"])
+def equipment_import_confirm(request):
+    token = request.POST.get("token") or ""
+    parsed = load_preview(token, request)
+
+    def create_fn(values):
+        item = Equipment(
+            team=request.team,
+            name=values["name"],
+            category=values["category"],
+            location=values.get("location") or "",
+            purchase_date=values["purchase_date"],
+            purchase_price=values["purchase_price"],
+            status=values.get("status") or Equipment.STATUS_IN_USE,
+            asset_number=next_number(request.team, prefix="EQ", width=4),
+        )
+        item.save()
+        return item
+
+    try:
+        batch = confirm(parsed, request, create_fn)
+    except ImportFileError as exc:
+        messages.error(request, str(exc))
+        return redirect("equipment:import")
+    messages.success(request, f"Imported {batch.row_count} item(s).")
+    return redirect("equipment:list")
+
+
+@role_required(Role.MEMBER)
+@require_http_methods(["POST"])
+def equipment_import_undo(request, pk):
+    try:
+        batch = ImportBatch.objects.for_team(request.team).get(pk=pk)
+    except ImportBatch.DoesNotExist:
+        raise Http404("No such import.") from None
+    try:
+        deleted = undo_import(batch, request)
+    except ImportAlreadyUndone:
+        messages.error(request, "This import was already undone.")
+        return redirect("equipment:import")
+    messages.success(request, f"Undid import and removed {deleted} item(s).")
+    return redirect("equipment:list")
