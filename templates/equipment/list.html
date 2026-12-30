@@ -1,11 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Equipment | Starter{% endblock %}
 {% block heading %}Equipment{% endblock %}
+{% block actions %}
+  {% if can_edit %}
+    <a href="{% url 'equipment:add' %}" class="btn btn-primary btn-sm">Add equipment</a>
+  {% endif %}
+{% endblock %}
 {% block content %}
   {% if not has_items %}
     <div class="alert mb-4">
-      <span>No equipment yet. Ask a member or admin to add items.</span>
+      <span>
+        No equipment yet.
+        {% if can_edit %}
+          <a href="{% url 'equipment:add' %}" class="link">Add an item</a>.
+        {% else %}
+          Ask a member or admin to add items.
+        {% endif %}
+      </span>
     </div>
   {% endif %}
-  {% include "tables/data_table.html" with table=table %}
+  {% include "tables/data_table.html" with table=table row_url_name="equipment:detail" %}
 {% endblock %}

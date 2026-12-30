@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}{{ item.asset_number }} | Starter{% endblock %}
+{% block heading %}{{ item.asset_number }} {{ item.name }}{% endblock %}
+{% block actions %}
+  <a href="{% url 'equipment:list' %}" class="btn btn-ghost btn-sm">Back to list</a>
+  {% if can_edit %}<a href="{% url 'equipment:edit' item.pk %}" class="btn btn-primary btn-sm">Edit</a>{% endif %}
+  {% if is_admin %}<a href="{% url 'equipment:delete' item.pk %}" class="btn btn-error btn-sm">Delete</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="card bg-base-100 shadow-sm mb-6">
+  <div class="card-body">
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
+      <dt class="font-semibold">Category</dt><dd>{{ item.category }}</dd>
+      <dt class="font-semibold">Location</dt><dd>{{ item.location|default:"-" }}</dd>
+      <dt class="font-semibold">Purchased</dt><dd>{{ item.purchase_date|date:"d/m/Y" }}</dd>
+      <dt class="font-semibold">Price (inc GST)</dt><dd>{{ item.purchase_price|aud }}</dd>
+      <dt class="font-semibold">Status</dt><dd>{{ item.status }}</dd>
+    </dl>
+  </div>
+</div>
+<h2 class="text-lg font-semibold mb-2">History</h2>
+{% include "audit/history.html" with obj=item %}
+{% endblock %}
