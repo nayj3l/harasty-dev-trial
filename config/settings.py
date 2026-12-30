@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.files",
     "apps.ai",
     "apps.examples",
+    "apps.equipment",
 ]
 
 MIDDLEWARE = [
