@@ -25,6 +25,7 @@
         Theme
       </button>
       {% if user.is_authenticated %}
+        {% if request.team %}<a href="{% url 'equipment:list' %}" class="btn btn-ghost btn-sm">Equipment</a>{% endif %}
         {% if request.team %}<a href="{% url 'suppliers:list' %}" class="btn btn-ghost btn-sm">Suppliers</a>{% endif %}
         <span class="text-sm">{{ user.email|default:user.username }}</span>
         {% if request.team %}
